@@ -5,8 +5,9 @@
 <h1 align="center">Docket</h1>
 
 <p align="center">
-  <b>The backlog your coding agents work from.</b><br>
-  A self-hosted work queue with a built-in MCP server for Claude Code, Codex, Gemini CLI, Cursor, VS Code and T3 Code.
+  <b>Plan from anywhere. Ship with your agents.</b><br>
+  A self-hosted backlog with a built-in MCP server. Create work items and put your agents to work.<br>
+  Works with Claude Code, Codex, Gemini CLI, Cursor, VS Code, T3 Code and any MCP client.
 </p>
 
 <p align="center">
