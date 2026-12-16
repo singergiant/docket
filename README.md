@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="#how-work-flows-active-not-sprints">How it works</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/agents.md">Connect your agent</a> ·
   <a href="#screenshots">Screenshots</a> ·
@@ -46,6 +47,23 @@ Agent:  docket_resolve_project → LUM (Lumen)
         docket_add_comment     "Added offline queue in lib/offline/queue.ts, 142 tests pass"
         docket_update_item     LUM-1 → in_review
 ```
+
+## How work flows: Active, not sprints
+
+Docket has no sprints, story points or due dates. Those exist to plan a team's next two weeks, but agents don't need a timebox; they need to know what's ready to work on right now. So each project has just two lists:
+
+| List | What it means |
+|---|---|
+| **Backlog** | Ideas, bugs and tasks you've captured but aren't ready to hand off yet. Agents leave these alone unless you ask about them. |
+| **Active** | Work that's ready for your agent. Saying "work through the Active items" makes the agent pull this list in priority order. |
+
+Moving an item between the two takes one click (the **Active** / **Backlog** button on each row), or you can quick-add straight into Active. As the agent works, it moves each item through `todo` → `in_progress` → `in_review` (or `done`), ticks off its checklist and leaves a comment saying what it changed. Finished items collapse under **Show Resolved**, so Active only ever shows what's left.
+
+A typical loop:
+
+1. Capture anything into the Backlog, from your phone or by asking an agent to log it.
+2. When something is clear enough to hand off, add acceptance criteria and move it to **Active**.
+3. Tell your agent to work the Active items, then review its comments and mark items done.
 
 ## Features
 
