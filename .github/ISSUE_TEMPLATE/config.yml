@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Agent setup help
+    url: https://github.com/singergiant/docket/blob/main/docs/agents.md
+    about: Step-by-step setup for Claude Code, Codex, Gemini CLI, Cursor, VS Code and T3 Code

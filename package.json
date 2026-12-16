@@ -1,0 +1,46 @@
+{
+  "name": "docket-mcp",
+  "version": "1.0.0",
+  "description": "Self-hosted backlog and work queue with a built-in MCP server for Claude Code, Codex, Gemini CLI, Cursor, VS Code and other coding agents.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Noah Singer",
+  "homepage": "https://github.com/singergiant/docket#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/singergiant/docket.git"
+  },
+  "bugs": {
+    "url": "https://github.com/singergiant/docket/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude-code",
+    "codex",
+    "ai-agents",
+    "backlog",
+    "kanban",
+    "project-management",
+    "self-hosted"
+  ],
+  "bin": {
+    "docket": "bin/docket.js",
+    "docket-mcp": "bin/docket.js"
+  },
+  "files": [
+    "bin/",
+    "server/",
+    "web/dist/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "npm --prefix web install --no-audit --no-fund && npm --prefix web run build",
+    "prepack": "npm run build",
+    "start": "node bin/docket.js start"
+  }
+}
