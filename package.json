@@ -1,6 +1,6 @@
 {
   "name": "docket-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Self-hosted backlog and work queue with a built-in MCP server for Claude Code, Codex, Gemini CLI, Cursor, VS Code and other coding agents.",
   "type": "module",
   "license": "MIT",
