@@ -105,15 +105,17 @@ By default Docket only listens on `127.0.0.1`, so only this computer can reach i
 Best for a homelab or a shared machine that's always on, and for reaching Docket from your phone.
 
 ```bash
-git clone https://github.com/singergiant/docket.git
-cd docket
-cp .env.example .env          # set DOCKET_TOKEN if Docket is reachable beyond your own network
+mkdir docket && cd docket
+curl -fsSLO https://raw.githubusercontent.com/singergiant/docket/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/singergiant/docket/main/.env.example -o .env
 mkdir -p data
-docker compose up -d --build
+docker compose up -d          # edit .env first to set DOCKET_TOKEN if Docket is reachable beyond your network
 ```
 
+To update later: `docker compose pull && docker compose up -d`. This always runs a released version; set `DOCKET_VERSION` in `.env` to pin one.
+
 <details>
-<summary>Prebuilt image (no clone needed)</summary>
+<summary>Or with a single <code>docker run</code></summary>
 
 ```bash
 mkdir -p docket-data
@@ -124,16 +126,20 @@ docker run -d --name docket --restart unless-stopped -p 8440:8440 \
 docker exec docket printenv DOCKET_TOKEN   # the token for the UI and your agents
 ```
 
-Images are built for `linux/amd64` and `linux/arm64`, so they also run on a Raspberry Pi or an Apple Silicon Mac. The container runs as uid 1000, so `docket-data` must be writable by that user.
+Images are built for `linux/amd64` and `linux/arm64`, so they also run on a Raspberry Pi or an Apple Silicon Mac. The container runs as uid 1000, so the data folder must be writable by that user.
 </details>
 
 <details>
 <summary>From source</summary>
 
 ```bash
+git clone https://github.com/singergiant/docket.git && cd docket
 npm run build                  # builds the web UI
 node bin/docket.js             # same CLI as the npm package
+# or as a container:  docker build -t docket:local .
 ```
+
+`main` may contain unreleased changes; check out a tag (for example `git checkout v1.0.0`) for a released version. See [docs/releasing.md](docs/releasing.md) for how releases work.
 </details>
 
 Then open <http://localhost:8440>, create a project, and click **Connect agent** in the header. It shows a ready-to-paste command for your agent, with your server's URL already filled in.
@@ -174,6 +180,7 @@ With the npm install, change these with `docket config set <port|host|token|data
 | Variable | Default | Purpose |
 |---|---|---|
 | `DOCKET_TOKEN` | *(empty)* | Shared access token. When set, the API and MCP endpoint require `Authorization: Bearer <token>`, and the web UI asks for it once. |
+| `DOCKET_VERSION` | `latest` | Image tag `docker-compose.yml` runs: a release such as `1.0.0`, `latest`, or `edge` (unreleased builds of `main`) |
 | `DOCKET_PORT` | `8440` | Host port published by `docker-compose.yml` |
 | `ICON_SCAN_ROOTS` | *(empty)* | Comma-separated folders, as paths inside the container, that Docket may scan for project favicons. Mount them read-only first. |
 | `DATA_DIR` | `/data` | Where `docket.db` is stored |

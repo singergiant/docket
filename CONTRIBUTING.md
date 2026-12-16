@@ -41,6 +41,7 @@ Want realistic data? `node scripts/seed-demo.mjs http://127.0.0.1:8440` fills a 
 ## Updating screenshots
 
 ```bash
+docker build -t docket:local .
 docker run -d --name docket-demo -p 127.0.0.1:8441:8440 docket:local
 node scripts/seed-demo.mjs http://127.0.0.1:8441
 docker run --rm --network container:docket-demo -v "$PWD:/repo" -w /repo \

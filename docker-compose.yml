@@ -1,14 +1,15 @@
-# Docket — generic Docker Compose setup.
-#   docker compose up -d --build
+# Docket — Docker Compose setup using the released image.
+#   docker compose up -d                          start
+#   docker compose pull && docker compose up -d   update to the latest release
 # Then open http://localhost:8440 and click "Connect agent".
 #
-# Local customizations (extra mounts, labels, ports) go in docker-compose.override.yml,
-# which Compose merges automatically and which is git-ignored.
+# Pin a version with DOCKET_VERSION=1.0.0 in .env (default: latest release).
+# Local customizations (extra mounts, labels, or building from source) go in
+# docker-compose.override.yml, which Compose merges automatically and which is git-ignored.
 name: docket
 services:
   docket:
-    build: .
-    image: docket:local
+    image: ghcr.io/singergiant/docket:${DOCKET_VERSION:-latest}
     container_name: docket
     restart: unless-stopped
     # The image runs as uid/gid 1000; ./data must be writable by that user.
