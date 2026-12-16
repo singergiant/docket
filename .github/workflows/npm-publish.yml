@@ -2,7 +2,9 @@ name: npm publish
 
 # Runs only for release tags (v1.2.3). Uses npm trusted publishing (OIDC), so no npm token
 # is stored in GitHub. One-time setup on npmjs.com: package docket-mcp → Settings →
-# Trusted publisher → GitHub Actions, repo singergiant/docket, workflow npm-publish.yml.
+# Trusted publisher → GitHub Actions, repo singergiant/docket, workflow npm-publish.yml
+# (leave "Allow npm publish" off). The version is staged; a maintainer approves it on
+# npmjs.com with 2FA before it goes live.
 on:
   push:
     tags: ['v*']
@@ -29,5 +31,8 @@ jobs:
           pkg="v$(node -p "require('./package.json').version")"
           [ "$pkg" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match package.json $pkg"; exit 1; }
 
-      - name: Publish
-        run: npm publish
+      - name: Update npm (staged publishing needs npm 11.15+)
+        run: npm install -g npm@latest
+
+      - name: Stage for approval
+        run: npm stage publish

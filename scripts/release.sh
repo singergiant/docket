@@ -29,4 +29,4 @@ git push -q origin main "v$v"
 echo
 echo "Pushed v$v. GitHub Actions is now publishing it:"
 echo "  https://github.com/singergiant/docket/actions"
-echo "When the npm job finishes, approve the staged version on npmjs.com if npm asks."
+echo "When the npm job finishes, approve the staged version on npmjs.com (2FA) to make it live."
