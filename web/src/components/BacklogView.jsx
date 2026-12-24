@@ -1,5 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { DndContext, DragOverlay, useDroppable } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -9,22 +12,24 @@ import {
   ChevronRight,
   Copy,
   Flame,
-  GripVertical,
   Image as ImageIcon,
   MessageSquare,
   PanelRightOpen,
   Plus,
   RotateCcw,
   Search,
+  Tag,
   Trash2,
 } from 'lucide-react';
 import { copyToClipboard } from '../api.js';
 import { ITEM_TYPES, MAX_TITLE_LENGTH, PRIORITIES, STATUSES, nextQuickStatus } from '../constants.js';
 import { PriorityIcon, StatusIcon, TypeBadge } from './Badges.jsx';
+import { useBacklogDrag, zoneItems } from '../useBacklogDrag.js';
 
 function ItemContextMenu({ menu, onClose, onSelectItem, onUpdateItem, onDeleteItem, onToast }) {
   const menuRef = useRef(null);
   const [pos, setPos] = useState({ left: menu.x, top: menu.y, ready: false });
+  const [tagsOpen, setTagsOpen] = useState(false);
 
   useLayoutEffect(() => {
     const el = menuRef.current;
@@ -34,7 +39,7 @@ function ItemContextMenu({ menu, onClose, onSelectItem, onUpdateItem, onDeleteIt
     const left = Math.max(pad, Math.min(menu.x, window.innerWidth - rect.width - pad));
     const top = Math.max(pad, Math.min(menu.y, window.innerHeight - rect.height - pad));
     setPos({ left, top, ready: true });
-  }, [menu.x, menu.y, menu.item.id]);
+  }, [menu.x, menu.y, menu.item.id, tagsOpen]);
 
   useEffect(() => {
     function handlePointerDown(e) {
@@ -48,7 +53,8 @@ function ItemContextMenu({ menu, onClose, onSelectItem, onUpdateItem, onDeleteIt
         onClose();
       }
     }
-    function handleDismiss() {
+    function handleDismiss(e) {
+      if (menuRef.current?.contains(e.target)) return;
       onClose();
     }
     document.addEventListener('mousedown', handlePointerDown);
@@ -79,7 +85,7 @@ function ItemContextMenu({ menu, onClose, onSelectItem, onUpdateItem, onDeleteIt
         top: pos.top,
         opacity: pos.ready ? 1 : 0,
       }}
-      className="fixed z-[75] w-60 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-2xl py-1.5 text-xs select-none"
+      className="fixed z-[75] w-60 max-h-[calc(100dvh-20px)] overflow-y-auto rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-2xl py-1.5 text-xs select-none"
     >
       {/* Item header preview */}
       <div className="px-3 py-1.5 border-b border-[var(--border)] mb-1">
@@ -90,6 +96,33 @@ function ItemContextMenu({ menu, onClose, onSelectItem, onUpdateItem, onDeleteIt
           <span className="text-[11px] text-[var(--text-muted)] truncate">{item.title}</span>
         </div>
       </div>
+
+      {item.labels?.length > 0 && (
+        <div className="px-1.5 pb-1 mb-1 border-b border-[var(--border)]">
+          <button
+            type="button"
+            aria-expanded={tagsOpen}
+            onClick={() => setTagsOpen((v) => !v)}
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[var(--text)] hover:bg-[var(--surface-hover)] transition text-left"
+          >
+            <Tag size={14} className="text-[var(--text-muted)] shrink-0" />
+            <span className="flex-1">Tags ({item.labels.length})</span>
+            {tagsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          </button>
+          {tagsOpen && (
+            <div className="flex flex-wrap gap-1 px-2.5 py-1">
+              {item.labels.map((l) => (
+                <span
+                  key={l}
+                  className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-muted)]"
+                >
+                  {l}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Primary actions */}
       <div className="px-1.5 space-y-0.5">
@@ -279,7 +312,35 @@ function ItemContextMenu({ menu, onClose, onSelectItem, onUpdateItem, onDeleteIt
   );
 }
 
-function SwipeableRow({ onDelete, children }) {
+function SortableRow({ id, droppable = true, children }) {
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    disabled: { droppable: !droppable },
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`border-b border-[var(--border)] last:border-b-0 select-none [-webkit-touch-callout:none] ${
+        isDragging ? 'opacity-35' : ''
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function DropSection({ id, children, ...props }) {
+  const { setNodeRef } = useDroppable({ id });
+  return (
+    <section ref={setNodeRef} {...props}>
+      {children}
+    </section>
+  );
+}
+
+function SwipeableRow({ onDelete, dragLock, children }) {
   const rowRef = useRef(null);
   const touchRef = useRef(null);
   const [offsetX, setOffsetX] = useState(0);
@@ -307,6 +368,12 @@ function SwipeableRow({ onDelete, children }) {
   function handleTouchMove(e) {
     const state = touchRef.current;
     if (!state || deleting) return;
+    if (dragLock.current) {
+      touchRef.current = null;
+      setDragging(false);
+      setOffsetX(0);
+      return;
+    }
     const t = e.touches[0];
     const dx = t.clientX - state.startX;
     const dy = t.clientY - state.startY;
@@ -353,10 +420,7 @@ function SwipeableRow({ onDelete, children }) {
   const pastFull = Math.abs(offsetX) >= fullThreshold;
 
   return (
-    <div
-      ref={rowRef}
-      className="relative overflow-hidden border-b border-[var(--border)] last:border-b-0"
-    >
+    <div ref={rowRef} className="relative overflow-hidden">
       <div
         className={`absolute inset-0 flex items-center justify-end pr-4 transition-colors ${
           pastFull ? 'bg-red-600' : 'bg-red-600/85'
@@ -407,6 +471,7 @@ export function BacklogView({
   onCreateItem,
   onUpdateItem,
   onDeleteItem,
+  onReorderItems,
   onSelectItem,
   onToast,
 }) {
@@ -417,8 +482,6 @@ export function BacklogView({
   const [activeCollapsed, setActiveCollapsed] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
   const [quickTitles, setQuickTitles] = useState({ active: '', backlog: '' });
-  const [dragItemId, setDragItemId] = useState(null);
-  const [dragOverZone, setDragOverZone] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
 
   const openStatuses = STATUSES.filter((s) => s.id !== 'done');
@@ -437,8 +500,8 @@ export function BacklogView({
 
   const { activeItems, backlogItems, resolvedItems, rawActiveCount, rawBacklogCount, rawResolvedCount } =
     useMemo(() => {
-      const rawActive = items.filter((i) => i.status !== 'done' && Boolean(i.sprint_id));
-      const rawBacklog = items.filter((i) => i.status !== 'done' && !i.sprint_id);
+      const rawActive = zoneItems(items, 'active');
+      const rawBacklog = zoneItems(items, 'backlog');
       const rawResolved = items
         .filter((i) => i.status === 'done')
         .sort((a, b) => {
@@ -468,25 +531,29 @@ export function BacklogView({
     });
   }
 
-  async function handleDropOnZone(zone, e) {
-    e.preventDefault();
-    setDragOverZone(null);
-    const id = dragItemId || e.dataTransfer.getData('text/plain');
-    setDragItemId(null);
-    if (!id) return;
-    const item = items.find((i) => i.id === id);
-    if (!item) return;
-    const wantActive = zone === 'active';
-    const isCurrentlyActive = Boolean(item.sprint_id);
-    if (item.status === 'done') {
-      await onUpdateItem(item.id, { status: 'todo', active: wantActive });
-      return;
-    }
-    if (isCurrentlyActive === wantActive) return;
-    await onUpdateItem(item.id, { active: wantActive });
-  }
+  const { activeId, order, touchDragging, dndProps } = useBacklogDrag({
+    items,
+    visible: { active: activeItems, backlog: backlogItems },
+    onUpdateItem,
+    onReorderItems,
+    onLongPress: (item, x, y) => setContextMenu({ item, x, y }),
+    onError: (err) => onToast?.(err.message, 'error'),
+  });
 
-  const renderItemRow = (item, { isResolved = false } = {}) => {
+  const itemsById = new Map(items.map((i) => [i.id, i]));
+  const arranged = (zone, fallback) =>
+    order ? order[zone].map((id) => itemsById.get(id)).filter(Boolean) : fallback;
+  const activeRows = arranged('active', activeItems);
+  const backlogRows = arranged('backlog', backlogItems);
+  const resolvedRows = order
+    ? resolvedItems.filter((i) => !order.active.includes(i.id) && !order.backlog.includes(i.id))
+    : resolvedItems;
+  const draggedItem = activeId ? itemsById.get(activeId) : null;
+  const dragOverZone = draggedItem && order
+    ? ['active', 'backlog'].find((z) => order[z].includes(activeId))
+    : null;
+
+  const renderItemRow = (item, { isResolved = false, overlay = false } = {}) => {
     const checkTotal = (item.checklist || []).length;
     const checkDone = (item.checklist || []).filter((c) => c.done).length;
     const isDone = item.status === 'done';
@@ -494,27 +561,14 @@ export function BacklogView({
     const isSelected = selectedItemId === item.id;
     const isContextTarget = contextMenu?.item?.id === item.id;
 
-    return (
-      <SwipeableRow key={item.id} onDelete={() => onDeleteItem?.(item)}>
+    const body = (
         <div
-          draggable
-          onDragStart={(e) => {
-            setContextMenu(null);
-            setDragItemId(item.id);
-            e.dataTransfer.setData('text/plain', item.id);
-            e.dataTransfer.effectAllowed = 'move';
-          }}
-          onDragEnd={() => {
-            setDragItemId(null);
-            setDragOverZone(null);
-          }}
           onContextMenu={(e) => {
             e.preventDefault();
+            if (touchDragging.current) return;
             setContextMenu({ item, x: e.clientX, y: e.clientY });
           }}
           className={`group flex items-center gap-2 @md:gap-3 px-3 @md:px-3.5 py-2.5 transition cursor-pointer ${
-            dragItemId === item.id ? 'opacity-40' : ''
-          } ${
             isSelected
               ? 'bg-[var(--accent-soft)]/55 shadow-[inset_3px_0_0_0_var(--accent)]'
               : isContextTarget
@@ -523,10 +577,7 @@ export function BacklogView({
           }`}
           onClick={() => onSelectItem(item.id)}
         >
-          <GripVertical
-            size={14}
-            className="hidden @md:block text-[var(--text-subtle)] opacity-0 group-hover:opacity-60 cursor-grab shrink-0 -ml-1"
-          />
+          <TypeBadge type={item.type} compact />
 
           {/* Quick status toggle */}
           <button
@@ -560,9 +611,8 @@ export function BacklogView({
                 {item.title}
               </span>
             </div>
-            <div className="flex @xl:hidden items-center gap-2 mt-0.5 text-[11px] text-[var(--text-subtle)]">
+            <div className="flex @xl:hidden items-center gap-2 mt-0.5 text-[11px] text-[var(--text-subtle)] @md:empty:hidden">
               <span className="font-mono @md:hidden">{item.item_key}</span>
-              <TypeBadge type={item.type} compact />
               {checkTotal > 0 && (
                 <span className="inline-flex items-center gap-0.5">
                   <CheckSquare size={10} /> {checkDone}/{checkTotal}
@@ -583,15 +633,6 @@ export function BacklogView({
 
           {/* Wide-pane badges */}
           <div className="hidden @xl:flex items-center gap-1.5 shrink-0">
-            {(item.labels || []).slice(0, 2).map((l) => (
-              <span
-                key={l}
-                className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-muted)]"
-              >
-                {l}
-              </span>
-            ))}
-            <TypeBadge type={item.type} />
             {checkTotal > 0 && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-mono text-[var(--text-muted)] bg-[var(--surface-2)]">
                 <CheckSquare size={11} />
@@ -641,7 +682,22 @@ export function BacklogView({
             </button>
           )}
         </div>
-      </SwipeableRow>
+    );
+
+    if (overlay) {
+      return (
+        <div className="@container rounded-xl overflow-hidden bg-[var(--surface)] border border-indigo-500/60 shadow-2xl cursor-grabbing select-none">
+          {body}
+        </div>
+      );
+    }
+
+    return (
+      <SortableRow key={item.id} id={item.id} droppable={!isResolved}>
+        <SwipeableRow dragLock={touchDragging} onDelete={() => onDeleteItem?.(item)}>
+          {body}
+        </SwipeableRow>
+      </SortableRow>
     );
   };
 
@@ -704,14 +760,10 @@ export function BacklogView({
         </select>
       </div>
 
+      <DndContext {...dndProps} onDragStart={(e) => { setContextMenu(null); dndProps.onDragStart(e); }}>
       {/* Active Section */}
-      <section
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOverZone('active');
-        }}
-        onDragLeave={() => setDragOverZone((z) => (z === 'active' ? null : z))}
-        onDrop={(e) => handleDropOnZone('active', e)}
+      <DropSection
+        id="active"
         className={`rounded-2xl bg-[var(--surface)] border transition overflow-hidden ${
           dragOverZone === 'active'
             ? 'border-emerald-500 ring-2 ring-emerald-500/30'
@@ -737,14 +789,16 @@ export function BacklogView({
 
         {!activeCollapsed && (
           <div>
-            {activeItems.length === 0 ? (
+            {activeRows.length === 0 ? (
               <div className="px-4 py-5 text-center text-xs text-[var(--text-subtle)]">
                 {rawActiveCount === 0
                   ? 'Nothing active yet — tap Active on any backlog item, drag one here, or add below.'
                   : 'No active items match current filters.'}
               </div>
             ) : (
-              <div>{activeItems.map((it) => renderItemRow(it))}</div>
+              <SortableContext items={activeRows.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+                <div>{activeRows.map((it) => renderItemRow(it))}</div>
+              </SortableContext>
             )}
 
             <form
@@ -771,16 +825,11 @@ export function BacklogView({
             </form>
           </div>
         )}
-      </section>
+      </DropSection>
 
       {/* Backlog Section */}
-      <section
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOverZone('backlog');
-        }}
-        onDragLeave={() => setDragOverZone((z) => (z === 'backlog' ? null : z))}
-        onDrop={(e) => handleDropOnZone('backlog', e)}
+      <DropSection
+        id="backlog"
         className={`rounded-2xl bg-[var(--surface)] border transition overflow-hidden ${
           dragOverZone === 'backlog'
             ? 'border-indigo-500 ring-2 ring-indigo-500/30'
@@ -819,16 +868,18 @@ export function BacklogView({
           )}
         </form>
 
-        {backlogItems.length === 0 ? (
+        {backlogRows.length === 0 ? (
           <div className="px-4 py-10 text-center text-sm text-[var(--text-subtle)]">
             {rawBacklogCount === 0
               ? 'Your backlog is clean! Capture an idea above or hit + to add a detailed item.'
               : 'No backlog items match your current filters.'}
           </div>
         ) : (
-          <div>{backlogItems.map((it) => renderItemRow(it))}</div>
+          <SortableContext items={backlogRows.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+            <div>{backlogRows.map((it) => renderItemRow(it))}</div>
+          </SortableContext>
         )}
-      </section>
+      </DropSection>
 
       {/* Resolved Work Items (collapsible) */}
       {rawResolvedCount > 0 && (
@@ -844,17 +895,25 @@ export function BacklogView({
 
           {showResolved && (
             <section className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] overflow-hidden opacity-90">
-              {resolvedItems.length === 0 ? (
+              {resolvedRows.length === 0 ? (
                 <div className="px-4 py-5 text-center text-xs text-[var(--text-subtle)]">
                   No resolved items match current filters.
                 </div>
               ) : (
-                <div>{resolvedItems.map((it) => renderItemRow(it, { isResolved: true }))}</div>
+                <SortableContext items={resolvedRows.map((i) => i.id)}>
+                  <div>{resolvedRows.map((it) => renderItemRow(it, { isResolved: true }))}</div>
+                </SortableContext>
               )}
             </section>
           )}
         </div>
       )}
+      {createPortal(
+        <DragOverlay>{draggedItem ? renderItemRow(draggedItem, { overlay: true }) : null}</DragOverlay>,
+        document.body
+      )}
+      </DndContext>
+
       {/* Right-click Context Menu */}
       {contextMenu && (
         <ItemContextMenu

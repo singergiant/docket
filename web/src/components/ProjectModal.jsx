@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FolderGit2 } from 'lucide-react';
 import { ResponsiveSheet, SheetCancelButton, SheetSubmitButton } from './ResponsiveSheet.jsx';
 import { PROJECT_COLORS } from '../constants.js';
+import { ColorPicker } from './ColorPicker.jsx';
 
 export function ProjectModal({ project, onClose, onSave, switcher }) {
   const isEdit = Boolean(project);
@@ -120,19 +121,7 @@ export function ProjectModal({ project, onClose, onSave, switcher }) {
         <label className="block text-xs font-medium text-[var(--text-muted)] mb-2">
           Accent Color
         </label>
-        <div className="flex flex-wrap gap-2">
-          {PROJECT_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setColor(c)}
-              className={`w-7 h-7 rounded-full transition-transform ${
-                color === c ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-[var(--surface)]' : 'opacity-80 hover:opacity-100'
-              }`}
-              style={{ backgroundColor: c }}
-            />
-          ))}
-        </div>
+        <ColorPicker value={color} onChange={setColor} />
       </div>
 
       <div className="pt-3 border-t border-[var(--border)] space-y-3">
