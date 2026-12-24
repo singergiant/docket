@@ -99,7 +99,9 @@ export function TypeBadge({ type, compact = false }) {
   }
   return (
     <span
-      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium"
+      title={compact ? t.label : undefined}
+      aria-label={compact ? t.label : undefined}
+      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium shrink-0"
       style={{ color: t.color, backgroundColor: t.bg }}
     >
       {icon}

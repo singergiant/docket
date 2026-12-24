@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { api, copyToClipboard } from '../api.js';
 import { PROJECT_COLORS } from '../constants.js';
+import { ColorPicker } from './ColorPicker.jsx';
 import { ProjectIcon } from './Badges.jsx';
 import { RepoFilesCard } from './RepoFilesCard.jsx';
 
@@ -261,21 +262,7 @@ export function ProjectSettingsView({
             <label className="block text-xs font-medium text-[var(--text-muted)] mb-2">
               Accent Color
             </label>
-            <div className="flex flex-wrap gap-2">
-              {PROJECT_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setColor(c)}
-                  className={`w-7 h-7 rounded-full transition-transform ${
-                    color === c
-                      ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-[var(--surface)]'
-                      : 'opacity-75 hover:opacity-100'
-                  }`}
-                  style={{ backgroundColor: c }}
-                />
-              ))}
-            </div>
+            <ColorPicker value={color} onChange={setColor} />
           </div>
         </div>
 

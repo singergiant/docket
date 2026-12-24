@@ -332,6 +332,11 @@ export default function App() {
     await loadProjects();
   }
 
+  async function handleReorderItems(updates) {
+    await api.reorderItems(currentProject.id, updates);
+    await loadProjectDetail(currentProject.id);
+  }
+
   async function handleDeleteItem(item) {
     await api.deleteItem(item.id);
     if (selectedItemId === item.id) setSelectedItemId(null);
@@ -693,6 +698,7 @@ export default function App() {
                   onCreateItem={handleCreateItem}
                   onUpdateItem={handleUpdateItem}
                   onDeleteItem={handleDeleteItem}
+                  onReorderItems={handleReorderItems}
                   onSelectItem={setSelectedItemId}
                   onToast={showToast}
                 />
